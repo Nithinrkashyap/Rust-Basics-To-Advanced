@@ -1,0 +1,71 @@
+[Client 1] ──┐
+             │
+[Client 2] ──┼──> [Warp Server] ──┐
+             │                    │
+[Client 3] ──┘                    │
+                                 │
+                 ┌───────────┐   │
+                 │           │   │
+                 ▼           ▼   ▼
+          [Thread Pool]   [Thread Pool]   [Thread Pool]
+               │               │               │
+               ▼               ▼               ▼
+          [Handler 1]     [Handler 2]     [Handler 3]
+               │               │               │
+               ▼               ▼               ▼
+          [MongoDB Client] [MongoDB Client] [MongoDB Client]
+                 \              |              /
+                  \             |             /
+                   \            |            /
+                    \           |           /
+                     \          |          /
+                      \         |         /
+                       \        |        /
+                        \       |       /
+                         \      |      /
+                          \     |     /
+                           \    |    /
+                            \   |   /
+                             \  |  /
+                              \ | /
+                           [MongoDB Connection Pool]
+
+
+
+Q:for multithreaded server is it required to clone the mongoodb client?:
+ans:
+Yes, in a multi-threaded server, you need to clone the MongoDB client for each handler. Here's why:
+Thread Safety: Each thread needs its own handle to the client for safe concurrent access.
+Ownership Rules: Rust's ownership system requires each thread to own the values it uses.
+Connection Pooling: The MongoDB client is designed to be cheap to clone - it manages a connection pool internally.
+
+
+This is the 
+Memory Layout:
+where it does create new mongoodb connection for each request instead it shares the connection through connection pool
+Client 1 ──┐
+           ▼
+Client 2 ──┼──► [Connection Pool]
+           │
+Client 3 ──┘
+
+Why it's efficient:
+Only a small counter is incremented
+No network operations
+No mutex locks during normal operation
+The actual connections are shared and managed by the pool
+This is why cloning the client is cheap and safe - you're just creating a new handle to the same shared resources.
+
+
+What is Arc?
+Arc<T> is a thread-safe reference-counting pointer that allows shared ownership of data across threads.
+Arc keeps track of how many references exist to the data
+When you clone an Arc, it increments the counter
+When an Arc is dropped, it decrements the counter
+When the counter reaches zero, the data is deallocated
+
+Key take away is:
+Cloning Client(Mongoodb connection) just clones the Arc, not the Connection pool
+
+By using ARC basically all the requests can be connected simultaneously by sharing the same Connection.
+because Connection is primarly like a Read operation in DB.

@@ -1,0 +1,6 @@
+[package]
+name = "Main_sends_threads_recv"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]

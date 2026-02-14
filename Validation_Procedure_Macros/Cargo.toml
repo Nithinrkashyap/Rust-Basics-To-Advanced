@@ -1,0 +1,2 @@
+[workspace]
+members = ["validator_macro", "field_validator"]
